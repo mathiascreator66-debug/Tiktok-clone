@@ -33,10 +33,10 @@ export default function AuthForm({
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [country, setCountry] = useState("SN");
+  const [country, setCountry] = useState("BJ");
   const [language, setLanguage] = useState("fr");
   const [birthdate, setBirthdate] = useState("");
-  const [phoneCountry, setPhoneCountry] = useState("+221");
+  const [phoneCountry, setPhoneCountry] = useState("+229");
   const [phone, setPhone] = useState("");
   const [acceptCgu, setAcceptCgu] = useState(false);
   const [error, setError] = useState(
@@ -202,7 +202,7 @@ export default function AuthForm({
                   value={phoneCountry}
                   onChange={(e) => setPhoneCountry(e.target.value)}
                   className="w-20 bg-white/10 rounded-lg px-2 py-2.5 text-sm outline-none"
-                  placeholder="+221"
+                  placeholder="+229"
                   required
                 />
                 <input
@@ -211,7 +211,7 @@ export default function AuthForm({
                   onChange={(e) => setPhone(e.target.value)}
                   required
                   className="flex-1 bg-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#d4af37]"
-                  placeholder="77 000 00 00"
+                  placeholder="97 00 00 00"
                   autoComplete="tel"
                 />
               </div>

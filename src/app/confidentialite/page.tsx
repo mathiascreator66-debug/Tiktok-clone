@@ -14,8 +14,8 @@ export default function ConfidentialitePage() {
         <h1 className="font-bold text-lg">Politique de confidentialité</h1>
       </header>
 
-      <article className="space-y-4 text-sm text-white/75 leading-relaxed">
-        <p className="text-white/40 text-xs">Dernière mise à jour : septembre 2026</p>
+      <article className="space-y-4 text-sm text-zinc-800 dark:text-white/80 leading-relaxed">
+        <p className="text-zinc-500 dark:text-white/40 text-xs">Dernière mise à jour : septembre 2026</p>
 
         <h2 className="text-white font-semibold text-base pt-2">1. Responsable</h2>
         <p>
@@ -67,7 +67,7 @@ export default function ConfidentialitePage() {
           Secrets uniquement dans les variables d&apos;environnement. Les
           journaux applicatifs ne doivent pas contenir mots de passe ni jetons.
           Chiffrement optionnel des messages au repos via{" "}
-          <code className="text-white/90">MESSAGES_ENCRYPTION_KEY</code>.
+          <code className="text-zinc-900 dark:text-white/90">MESSAGES_ENCRYPTION_KEY</code>.
         </p>
 
         <h2 className="text-white font-semibold text-base pt-2">8. Vos droits</h2>

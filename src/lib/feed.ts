@@ -3,6 +3,17 @@ import type { SessionUser } from "./auth";
 import type { FeedVideo } from "./types";
 import { parseOverlaysField, parseCaptionsField, normalizeStoredGain } from "./media-edit";
 import { excludedUserIds } from "./blocks";
+import { FEED_PAGE_SIZE } from "./limits";
+
+/** Candidate pool size when ranking « Pour toi » before slicing a page. */
+const FEED_RANK_POOL = 80;
+
+export { FEED_PAGE_SIZE };
+
+export type FeedPageOptions = {
+  limit?: number;
+  offset?: number;
+};
 
 type VideoWithRelations = {
   id: string;
@@ -198,8 +209,14 @@ function engagementScore(opts: {
 async function buildMixedFeed(
   session: SessionUser | null,
   userIds?: string[],
-  rankByEngagement = false
-): Promise<FeedVideo[]> {
+  rankByEngagement = false,
+  opts: FeedPageOptions = {}
+): Promise<{ videos: FeedVideo[]; hasMore: boolean }> {
+  const limit = Math.min(
+    50,
+    Math.max(1, opts.limit ?? FEED_PAGE_SIZE)
+  );
+  const offset = Math.max(0, opts.offset ?? 0);
   const hidden = await hiddenVideoIds(session);
   const excluded = await excludedUserIds(session?.id);
   let scopedUserIds = userIds;
@@ -216,12 +233,20 @@ async function buildMixedFeed(
     ...(hidden.length ? { videoId: { notIn: hidden } } : {}),
   };
 
+  // Always bound DB reads. Ranking uses a modest candidate pool then pages.
+  const videoTake = rankByEngagement
+    ? Math.min(FEED_RANK_POOL, offset + limit + 20)
+    : offset + limit + 1;
+  const repostTake = rankByEngagement
+    ? Math.min(Math.floor(FEED_RANK_POOL / 2), offset + limit + 10)
+    : offset + limit + 1;
+
   const [videos, reposts] = await Promise.all([
     prisma.video.findMany({
       where: videoWhere,
       orderBy: { createdAt: "desc" },
       include: videoInclude(session),
-      take: rankByEngagement ? 200 : undefined,
+      take: videoTake,
     }),
     prisma.repost.findMany({
       where: repostWhere,
@@ -230,7 +255,7 @@ async function buildMixedFeed(
         user: { select: { id: true, username: true } },
         video: { include: videoInclude(session) },
       },
-      take: rankByEngagement ? 100 : undefined,
+      take: repostTake,
     }),
   ]);
 
@@ -339,17 +364,21 @@ async function buildMixedFeed(
       return b.sortAt - a.sortAt;
     });
   }
-  return attachCreatorSubFlags(
+  const pageSlice = items.slice(offset, offset + limit);
+  const hasMore = items.length > offset + limit;
+  const mapped = await attachCreatorSubFlags(
     session,
-    items.map((i) => i.item)
+    pageSlice.map((i) => i.item)
   );
+  return { videos: mapped, hasMore };
 }
 
 /** Fil « Pour toi » : classement par score d'engagement (voir engagementScore). */
 export async function getMixedFeed(
-  session: SessionUser | null
-): Promise<FeedVideo[]> {
-  return buildMixedFeed(session, undefined, true);
+  session: SessionUser | null,
+  opts: FeedPageOptions = {}
+): Promise<{ videos: FeedVideo[]; hasMore: boolean }> {
+  return buildMixedFeed(session, undefined, true, opts);
 }
 
 /**
@@ -357,13 +386,14 @@ export async function getMixedFeed(
  * Retourne [] si l'utilisateur ne suit personne.
  */
 export async function getFollowingFeed(
-  session: SessionUser
-): Promise<FeedVideo[]> {
+  session: SessionUser,
+  opts: FeedPageOptions = {}
+): Promise<{ videos: FeedVideo[]; hasMore: boolean }> {
   const follows = await prisma.follow.findMany({
     where: { followerId: session.id },
     select: { followingId: true },
   });
   const ids = follows.map((f) => f.followingId);
-  if (ids.length === 0) return [];
-  return buildMixedFeed(session, ids, false);
+  if (ids.length === 0) return { videos: [], hasMore: false };
+  return buildMixedFeed(session, ids, false, opts);
 }

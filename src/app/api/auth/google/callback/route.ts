@@ -9,8 +9,8 @@ import {
   isGoogleAuthConfigured,
 } from "@/lib/auth";
 
-function redirectError(message: string) {
-  const url = new URL("/connexion", getAppUrl());
+function redirectError(message: string, req: NextRequest) {
+  const url = new URL("/connexion", getAppUrl(req));
   url.searchParams.set("erreur", message);
   return NextResponse.redirect(url.toString());
 }
@@ -35,21 +35,21 @@ async function uniqueUsername(preferred: string): Promise<string> {
 
 export async function GET(req: NextRequest) {
   if (!isGoogleAuthConfigured()) {
-    return redirectError("google_non_configure");
+    return redirectError("google_non_configure", req);
   }
 
   const code = req.nextUrl.searchParams.get("code");
   const oauthError = req.nextUrl.searchParams.get("error");
   if (oauthError === "access_denied") {
-    return redirectError("google_annule");
+    return redirectError("google_annule", req);
   }
   if (oauthError || !code) {
-    return redirectError("google_annule");
+    return redirectError("google_annule", req);
   }
 
-  const clientId = process.env.GOOGLE_CLIENT_ID!;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET!;
-  const redirectUri = getGoogleRedirectUri();
+  const clientId = process.env.GOOGLE_CLIENT_ID!.trim().replace(/^["']+|["']+$/g, "");
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET!.trim().replace(/^["']+|["']+$/g, "");
+  const redirectUri = getGoogleRedirectUri(req);
 
   try {
     const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
@@ -71,17 +71,17 @@ export async function GET(req: NextRequest) {
         /redirect_uri_mismatch/i.test(errText) ||
         /redirect_uri/i.test(errText)
       ) {
-        return redirectError("google_redirect_mismatch");
+        return redirectError("google_redirect_mismatch", req);
       }
       if (/invalid_client/i.test(errText)) {
-        return redirectError("google_non_configure");
+        return redirectError("google_non_configure", req);
       }
-      return redirectError("google_echec");
+      return redirectError("google_echec", req);
     }
 
     const tokens = (await tokenRes.json()) as { access_token?: string };
     if (!tokens.access_token) {
-      return redirectError("google_echec");
+      return redirectError("google_echec", req);
     }
 
     const profileRes = await fetch(
@@ -90,7 +90,7 @@ export async function GET(req: NextRequest) {
     );
     if (!profileRes.ok) {
       console.error("Google profile error", await profileRes.text());
-      return redirectError("google_echec");
+      return redirectError("google_echec", req);
     }
 
     const profile = (await profileRes.json()) as {
@@ -102,7 +102,7 @@ export async function GET(req: NextRequest) {
     };
 
     if (!profile.email) {
-      return redirectError("google_email_requis");
+      return redirectError("google_email_requis", req);
     }
 
     const email = profile.email.toLowerCase();
@@ -145,9 +145,9 @@ export async function GET(req: NextRequest) {
       avatarUrl: user.avatarUrl,
     });
 
-    return NextResponse.redirect(`${getAppUrl()}/`);
+    return NextResponse.redirect(`${getAppUrl(req)}/`);
   } catch (e) {
     console.error(e);
-    return redirectError("google_echec");
+    return redirectError("google_echec", req);
   }
 }

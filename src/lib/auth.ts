@@ -184,17 +184,37 @@ export function isGoogleAuthConfigured() {
   );
 }
 
-export function getAppUrl() {
+function cleanEnvUrl(raw: string | undefined | null): string {
+  return (raw || "").trim().replace(/^["']+|["']+$/g, "").replace(/\/$/, "");
+}
+
+/** Public app origin. Prefers the live request host (Cloudflare tunnel) over stale env. */
+export function getAppUrl(req?: { headers: Headers; nextUrl?: URL }) {
+  if (req?.headers) {
+    const host =
+      req.headers.get("x-forwarded-host") ||
+      req.headers.get("host") ||
+      "";
+    if (host && !host.startsWith("127.0.0.1") && !host.startsWith("localhost")) {
+      const proto =
+        req.headers.get("x-forwarded-proto") ||
+        (host.includes("trycloudflare.com") ? "https" : "http");
+      return `${proto}://${host}`.replace(/\/$/, "");
+    }
+  }
+  if (req?.nextUrl?.origin && !req.nextUrl.hostname.match(/^(127\.0\.0\.1|localhost)$/)) {
+    return req.nextUrl.origin.replace(/\/$/, "");
+  }
   return (
-    process.env.APP_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
+    cleanEnvUrl(process.env.APP_URL) ||
+    cleanEnvUrl(process.env.NEXT_PUBLIC_APP_URL) ||
     "http://localhost:3000"
-  ).replace(/\/$/, "");
+  );
 }
 
 /** Exact URI to whitelist in Google Cloud Console > Credentials > OAuth client. */
-export function getGoogleRedirectUri() {
-  return `${getAppUrl()}/api/auth/google/callback`;
+export function getGoogleRedirectUri(req?: { headers: Headers; nextUrl?: URL }) {
+  return `${getAppUrl(req)}/api/auth/google/callback`;
 }
 
 export function googleAuthMissingReason(): string | null {

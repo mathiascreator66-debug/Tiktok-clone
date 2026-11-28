@@ -77,3 +77,6 @@ export const ALLOWED_AUDIO_EXT = [".mp3", ".m4a", ".aac", ".wav", ".ogg", ".webm
 
 export const STORY_QUICK_EMOJIS = ["❤️", "😂", "🔥", "👏", "😮", "😢", "😍", "💯"] as const;
 export const STORY_COMMENT_MAX = 200;
+
+/** Home feed page size (SSR + infinite scroll). */
+export const FEED_PAGE_SIZE = 8;

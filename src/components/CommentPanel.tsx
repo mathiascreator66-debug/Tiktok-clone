@@ -13,7 +13,7 @@ import {
   Heart,
   Smile,
   ImagePlus,
-  Video,
+  Camera,
   SendHorizontal,
   ChevronDown,
   ChevronUp,
@@ -398,9 +398,9 @@ export default function CommentPanel({
     const hiddenCount = replies.length - visibleReplies.length;
 
     return (
-      <div key={c.id} className={isReply ? "mt-3" : ""}>
-        <div className={`flex gap-3 ${isReply ? "pl-0" : ""}`}>
-          <Link href={`/profil/${c.user.username}`} onClick={onClose}>
+      <div key={c.id} className={isReply ? "mt-2.5" : "py-1"}>
+        <div className={`flex gap-2.5 ${isReply ? "pl-0" : ""}`}>
+          <Link href={`/profil/${c.user.username}`} onClick={onClose} className="shrink-0">
             <Avatar
               username={c.user.username}
               avatarUrl={c.user.avatarUrl}
@@ -410,25 +410,20 @@ export default function CommentPanel({
           <div className="flex-1 min-w-0">
             <div className="flex items-start gap-2">
               <div className="flex-1 min-w-0">
-                <div className="flex items-baseline gap-2 flex-wrap">
-                  <Link
-                    href={`/profil/${c.user.username}`}
-                    onClick={onClose}
-                    className="text-xs font-semibold text-white/80 hover:underline inline-flex items-center gap-1"
-                  >
-                    @{c.user.username}
-                    {(c.user.isVerified || c.user.isPro) && <VerifiedBadge size={13} />}
-                    {c.user.isCreatorSubscriber && (
-                      <span className="ml-1 inline-flex items-center rounded px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide bg-amber-400/20 text-amber-300 border border-amber-400/30">
-                        Abonné
-                      </span>
-                    )}
-                  </Link>
-                  <span className="text-[10px] text-white/35">
-                    {formatRelativeFr(c.createdAt)}
-                  </span>
-                </div>
-                <p className="text-sm text-white break-words mt-0.5 whitespace-pre-wrap">
+                <Link
+                  href={`/profil/${c.user.username}`}
+                  onClick={onClose}
+                  className="text-[13px] font-semibold text-neutral-500 hover:underline inline-flex items-center gap-1"
+                >
+                  @{c.user.username}
+                  {(c.user.isVerified || c.user.isPro) && <VerifiedBadge size={13} />}
+                  {c.user.isCreatorSubscriber && (
+                    <span className="ml-1 inline-flex items-center rounded px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide bg-amber-100 text-amber-700 border border-amber-200">
+                      Abonné
+                    </span>
+                  )}
+                </Link>
+                <p className="text-[15px] text-neutral-900 break-words mt-0.5 whitespace-pre-wrap leading-snug">
                   <LinkifiedText text={c.content.trim()} />
                 </p>
                 {c.videoUrl && (
@@ -436,7 +431,7 @@ export default function CommentPanel({
                     src={c.videoUrl}
                     controls
                     playsInline
-                    className="mt-2 max-h-48 w-full rounded-xl bg-black border border-white/10"
+                    className="mt-2 max-h-48 w-full rounded-xl bg-black border border-neutral-200"
                   />
                 )}
                 {c.imageUrl && !c.videoUrl && (
@@ -444,14 +439,17 @@ export default function CommentPanel({
                   <img
                     src={c.imageUrl}
                     alt="Pièce jointe"
-                    className="mt-2 max-h-48 rounded-xl object-cover border border-white/10"
+                    className="mt-2 max-h-48 rounded-xl object-cover border border-neutral-200"
                   />
                 )}
-                <div className="flex items-center gap-3 mt-1.5">
+                <div className="flex items-center gap-3 mt-1">
+                  <span className="text-[12px] text-neutral-400 tabular-nums">
+                    {formatRelativeFr(c.createdAt)}
+                  </span>
                   <button
                     type="button"
                     onClick={() => startReply(c)}
-                    className="text-[11px] font-semibold text-white/45 hover:text-white/80"
+                    className="text-[12px] font-semibold text-neutral-500 hover:text-neutral-800"
                   >
                     Répondre
                   </button>
@@ -460,7 +458,7 @@ export default function CommentPanel({
               <button
                 type="button"
                 onClick={() => toggleLike(c.id)}
-                className="flex flex-col items-center gap-0.5 shrink-0 pt-0.5 min-w-[28px]"
+                className="flex flex-col items-center gap-0.5 shrink-0 pt-1 min-w-[32px]"
                 aria-label="J'aime"
               >
                 <Heart
@@ -468,11 +466,11 @@ export default function CommentPanel({
                   className={
                     c.likedByMe
                       ? "fill-[#fe2c55] text-[#fe2c55]"
-                      : "text-white/40"
+                      : "text-neutral-400"
                   }
                 />
                 {c.likeCount > 0 && (
-                  <span className="text-[10px] text-white/40 tabular-nums">
+                  <span className="text-[11px] text-neutral-400 tabular-nums leading-none">
                     {c.likeCount}
                   </span>
                 )}
@@ -480,7 +478,7 @@ export default function CommentPanel({
             </div>
 
             {replies.length > 0 && (
-              <div className="mt-1 border-l border-white/10 pl-3 ml-1">
+              <div className="mt-2 ml-0.5 pl-3 border-l border-neutral-200">
                 {visibleReplies.map((r) => renderComment(r, true))}
                 {hiddenCount > 0 && (
                   <button
@@ -488,10 +486,11 @@ export default function CommentPanel({
                     onClick={() =>
                       setExpandedReplies((p) => ({ ...p, [c.id]: true }))
                     }
-                    className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-white/50 hover:text-white/80"
+                    className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-neutral-500 hover:text-neutral-800"
                   >
+                    <span className="inline-block w-6 h-px bg-neutral-300" aria-hidden />
+                    Afficher {hiddenCount} réponse{hiddenCount > 1 ? "s" : ""}
                     <ChevronDown size={14} />
-                    Voir {hiddenCount} réponse{hiddenCount > 1 ? "s" : ""} de plus
                   </button>
                 )}
                 {expanded && replies.length > REPLIES_PREVIEW && (
@@ -500,10 +499,11 @@ export default function CommentPanel({
                     onClick={() =>
                       setExpandedReplies((p) => ({ ...p, [c.id]: false }))
                     }
-                    className="mt-2 flex items-center gap-1 text-[11px] font-semibold text-white/50 hover:text-white/80"
+                    className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-neutral-500 hover:text-neutral-800"
                   >
+                    <span className="inline-block w-6 h-px bg-neutral-300" aria-hidden />
+                    Masquer
                     <ChevronUp size={14} />
-                    Réduire
                   </button>
                 )}
               </div>
@@ -516,30 +516,34 @@ export default function CommentPanel({
 
   const panel = (
     <div
-      className="fixed inset-0 z-[100] flex flex-col justify-end bg-black/60"
+      className="fixed inset-0 z-[100] flex flex-col justify-end bg-black/45"
       onClick={onClose}
       onTouchMove={(e) => e.stopPropagation()}
       role="dialog"
       aria-modal="true"
       aria-label="Commentaires"
     >
+      {/* Always-light TikTok-style sheet (independent of app dark theme) */}
       <div
-        className="bg-[#121212] rounded-t-2xl max-h-[75dvh] min-h-[50%] flex flex-col border-t border-white/10 shadow-2xl w-full max-w-lg mx-auto"
+        className="bg-white text-neutral-900 rounded-t-[16px] max-h-[75dvh] min-h-[50%] flex flex-col shadow-2xl w-full max-w-lg mx-auto"
         onClick={(e) => e.stopPropagation()}
         onTouchMove={(e) => e.stopPropagation()}
+        style={{ colorScheme: "light" }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <h3 className="font-semibold text-sm truncate">{headerLabel}</h3>
-            <div className="flex items-center rounded-full bg-white/5 p-0.5 text-[11px]">
+        <div className="relative flex items-center justify-center px-4 pt-3.5 pb-2.5 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <h3 className="font-bold text-[15px] text-neutral-900 truncate">
+              {headerLabel}
+            </h3>
+            <div className="flex items-center rounded-full bg-neutral-100 p-0.5 text-[11px]">
               <button
                 type="button"
                 onClick={() => setSort("recent")}
                 className={`px-2.5 py-1 rounded-full transition ${
                   sort === "recent"
-                    ? "bg-white/15 text-white font-semibold"
-                    : "text-white/45"
+                    ? "bg-white text-neutral-900 font-semibold shadow-sm"
+                    : "text-neutral-500"
                 }`}
               >
                 Récent
@@ -549,8 +553,8 @@ export default function CommentPanel({
                 onClick={() => setSort("popular")}
                 className={`px-2.5 py-1 rounded-full transition ${
                   sort === "popular"
-                    ? "bg-white/15 text-white font-semibold"
-                    : "text-white/45"
+                    ? "bg-white text-neutral-900 font-semibold shadow-sm"
+                    : "text-neutral-500"
                 }`}
               >
                 Populaires
@@ -559,22 +563,22 @@ export default function CommentPanel({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 hover:bg-white/10 rounded-full shrink-0"
+            className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 hover:bg-neutral-100 rounded-full shrink-0 text-neutral-800"
             aria-label="Fermer"
             type="button"
           >
-            <X size={20} />
+            <X size={22} strokeWidth={2.25} />
           </button>
         </div>
 
         {/* List */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-4 min-h-0">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-2 space-y-3.5 min-h-0 bg-white">
           {!fetching && comments.length === 0 && !error && (
             <div className="text-center py-10 px-4">
-              <p className="text-white/70 text-sm font-medium mb-1">
+              <p className="text-neutral-700 text-sm font-medium mb-1">
                 Aucun commentaire pour l&apos;instant
               </p>
-              <p className="text-white/40 text-xs">
+              <p className="text-neutral-400 text-xs">
                 Soyez le premier à laisser un avis !
               </p>
             </div>
@@ -582,8 +586,8 @@ export default function CommentPanel({
           {comments.map((c) => renderComment(c))}
         </div>
 
-        {/* Composer */}
-        <div className="shrink-0 border-t border-white/10 bg-[#121212] pb-[calc(0.5rem+env(safe-area-inset-bottom))] relative">
+        {/* Composer — sticky light bar */}
+        <div className="shrink-0 border-t border-neutral-200 bg-white pb-[calc(0.5rem+env(safe-area-inset-bottom))] relative">
           {error && (
             <p className="text-[#fe2c55] text-xs px-4 pt-2" role="alert">
               {error}
@@ -592,13 +596,13 @@ export default function CommentPanel({
 
           {!isLoggedIn ? (
             <div className="px-4 pt-3 pb-1 flex flex-col items-center gap-2">
-              <p className="text-white/50 text-xs text-center">
+              <p className="text-neutral-500 text-xs text-center">
                 Connectez-vous pour commenter cette vidéo
               </p>
               <Link
                 href="/connexion"
                 onClick={onClose}
-                className="w-full text-center bg-[#fe2c55] hover:bg-[#e0264c] rounded-full px-4 py-2.5 text-sm font-semibold transition"
+                className="w-full text-center bg-[#fe2c55] hover:bg-[#e0264c] rounded-full px-4 py-2.5 text-sm font-semibold text-white transition"
               >
                 Se connecter
               </Link>
@@ -606,17 +610,17 @@ export default function CommentPanel({
           ) : (
             <>
               {replyTo && (
-                <div className="flex items-center justify-between px-4 pt-2 text-[11px] text-white/50">
+                <div className="flex items-center justify-between px-4 pt-2 text-[11px] text-neutral-500">
                   <span>
                     En réponse à{" "}
-                    <span className="text-[#25f4ee] font-semibold">
+                    <span className="text-[#2b7cff] font-semibold">
                       @{replyTo.username}
                     </span>
                   </span>
                   <button
                     type="button"
                     onClick={cancelReply}
-                    className="text-white/40 hover:text-white/70"
+                    className="text-neutral-400 hover:text-neutral-700"
                   >
                     Annuler
                   </button>
@@ -630,13 +634,13 @@ export default function CommentPanel({
                     <img
                       src={imagePreview}
                       alt="Aperçu"
-                      className="h-16 w-16 rounded-lg object-cover border border-white/10"
+                      className="h-16 w-16 rounded-lg object-cover border border-neutral-200"
                     />
                   )}
                   {videoPreview && (
                     <video
                       src={videoPreview}
-                      className="h-16 w-24 rounded-lg object-cover border border-white/10 bg-black"
+                      className="h-16 w-24 rounded-lg object-cover border border-neutral-200 bg-black"
                       muted
                     />
                   )}
@@ -646,7 +650,7 @@ export default function CommentPanel({
                       setImageFile(null);
                       setVideoFile(null);
                     }}
-                    className="text-xs text-white/50 hover:text-white"
+                    className="text-xs text-neutral-500 hover:text-neutral-800"
                   >
                     Retirer
                   </button>
@@ -654,13 +658,13 @@ export default function CommentPanel({
               )}
 
               {showEmoji && (
-                <div className="mx-3 mt-2 p-2 rounded-xl bg-[#1e1e1e] border border-white/10 grid grid-cols-8 gap-1 max-h-36 overflow-y-auto">
+                <div className="mx-3 mt-2 p-2 rounded-xl bg-neutral-50 border border-neutral-200 grid grid-cols-8 gap-1 max-h-36 overflow-y-auto">
                   {EMOJIS.map((em, i) => (
                     <button
                       key={`emoji-${i}-${em}`}
                       type="button"
                       onClick={() => insertEmoji(em)}
-                      className="text-xl leading-none p-1.5 hover:bg-white/10 rounded-lg"
+                      className="text-xl leading-none p-1.5 hover:bg-neutral-200/70 rounded-lg"
                     >
                       {em}
                     </button>
@@ -669,13 +673,13 @@ export default function CommentPanel({
               )}
 
               {mentionOpen && mentions.length > 0 && (
-                <div className="absolute bottom-full left-3 right-3 mb-1 rounded-xl bg-[#1e1e1e] border border-white/10 shadow-xl max-h-40 overflow-y-auto z-10">
+                <div className="absolute bottom-full left-3 right-3 mb-1 rounded-xl bg-white border border-neutral-200 shadow-xl max-h-40 overflow-y-auto z-10">
                   {mentions.map((u) => (
                     <button
                       key={u.id}
                       type="button"
                       onClick={() => pickMention(u)}
-                      className="w-full flex items-center gap-2 px-3 py-2 hover:bg-white/10 text-left"
+                      className="w-full flex items-center gap-2 px-3 py-2 hover:bg-neutral-50 text-left text-neutral-900"
                     >
                       <Avatar
                         username={u.username}
@@ -687,7 +691,7 @@ export default function CommentPanel({
                           @{u.username}
                         </p>
                         {u.displayName && (
-                          <p className="text-[11px] text-white/40 truncate">
+                          <p className="text-[11px] text-neutral-400 truncate">
                             {u.displayName}
                           </p>
                         )}
@@ -706,22 +710,22 @@ export default function CommentPanel({
                   avatarUrl={me?.avatarUrl}
                   size={32}
                 />
-                <div className="flex-1 flex items-center gap-1 bg-white/10 rounded-full px-2 py-1">
+                <div className="flex-1 flex items-center gap-0.5 bg-neutral-100 rounded-full px-2.5 py-1 min-w-0">
                   <input
                     ref={inputRef}
                     value={text}
                     onChange={(e) => onTextChange(e.target.value)}
                     placeholder="Ajouter un commentaire…"
                     disabled={loading}
-                    className="flex-1 bg-transparent px-2 py-1.5 text-sm outline-none disabled:opacity-50 min-w-0"
+                    className="flex-1 bg-transparent px-1.5 py-1.5 text-sm text-neutral-900 placeholder:text-neutral-400 outline-none disabled:opacity-50 min-w-0"
                     maxLength={500}
                     autoFocus
                   />
                   <button
                     type="button"
                     onClick={() => setShowEmoji((v) => !v)}
-                    className={`p-1.5 rounded-full hover:bg-white/10 ${
-                      showEmoji ? "text-[#25f4ee]" : "text-white/60"
+                    className={`p-1.5 rounded-full hover:bg-neutral-200/80 ${
+                      showEmoji ? "text-[#2b7cff]" : "text-neutral-500"
                     }`}
                     aria-label="Émojis"
                   >
@@ -730,36 +734,57 @@ export default function CommentPanel({
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
-                    className="p-1.5 rounded-full hover:bg-white/10 text-white/60"
-                    aria-label="Joindre une image"
+                    className="p-1.5 rounded-full hover:bg-neutral-200/80 text-neutral-500"
+                    aria-label="Choisir dans la galerie (photo ou vidéo)"
                   >
                     <ImagePlus size={18} />
                   </button>
                   <input
                     ref={fileRef}
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
                     className="hidden"
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const f = e.target.files?.[0] || null;
-                      setImageFile(f);
-                      if (f) setVideoFile(null);
                       e.target.value = "";
+                      if (!f) return;
+                      if (f.type.startsWith("video/")) {
+                        try {
+                          await assertVideoMaxDuration(
+                            f,
+                            MAX_COMMENT_VIDEO_DURATION_SEC
+                          );
+                          setVideoFile(f);
+                          setImageFile(null);
+                          setError("");
+                        } catch (err) {
+                          setVideoFile(null);
+                          setError(
+                            err instanceof Error
+                              ? err.message
+                              : "Vidéo trop longue (max 1 min)"
+                          );
+                        }
+                      } else {
+                        setImageFile(f);
+                        setVideoFile(null);
+                      }
                     }}
                   />
                   <button
                     type="button"
                     onClick={() => videoFileRef.current?.click()}
-                    className="p-1.5 rounded-full hover:bg-white/10 text-white/60"
-                    aria-label="Joindre une vidéo (max 1 min)"
-                    title="Vidéo max 1 minute"
+                    className="p-1.5 rounded-full hover:bg-neutral-200/80 text-neutral-500"
+                    aria-label="Filmer avec la caméra (max 1 min)"
+                    title="Ouvrir la caméra — vidéo max 1 minute"
                   >
-                    <Video size={18} />
+                    <Camera size={18} />
                   </button>
                   <input
                     ref={videoFileRef}
                     type="file"
-                    accept="video/mp4,video/webm,video/quicktime"
+                    accept="video/*"
+                    capture="user"
                     className="hidden"
                     onChange={async (e) => {
                       const f = e.target.files?.[0] || null;
@@ -784,7 +809,7 @@ export default function CommentPanel({
                 <button
                   type="submit"
                   disabled={(!text.trim() && !imageFile && !videoFile) || loading}
-                  className="shrink-0 p-2.5 bg-[#fe2c55] hover:bg-[#e0264c] disabled:opacity-40 disabled:hover:bg-[#fe2c55] rounded-full transition"
+                  className="shrink-0 p-2.5 bg-[#fe2c55] hover:bg-[#e0264c] disabled:opacity-40 disabled:hover:bg-[#fe2c55] rounded-full transition text-white"
                   aria-label="Envoyer"
                 >
                   <SendHorizontal size={18} />

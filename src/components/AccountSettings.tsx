@@ -19,7 +19,7 @@ export default function AccountSettings({ user }: { user: User }) {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [phoneCountry, setPhoneCountry] = useState("+221");
+  const [phoneCountry, setPhoneCountry] = useState("+229");
   const [phone, setPhone] = useState("");
   const [phoneSaved, setPhoneSaved] = useState(user.phoneE164);
   const [msg, setMsg] = useState<string | null>(null);
@@ -170,7 +170,7 @@ export default function AccountSettings({ user }: { user: User }) {
               value={phoneCountry}
               onChange={(e) => setPhoneCountry(e.target.value)}
               className="w-20 bg-white/10 rounded-lg px-2 py-2.5 text-sm outline-none"
-              placeholder="+221"
+              placeholder="+229"
               required
             />
             <input
@@ -178,7 +178,7 @@ export default function AccountSettings({ user }: { user: User }) {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               className="flex-1 bg-white/10 rounded-lg px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-[#25f4ee]/50"
-              placeholder="77 000 00 00"
+              placeholder="97 00 00 00"
               required
             />
           </div>

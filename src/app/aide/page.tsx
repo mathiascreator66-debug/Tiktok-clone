@@ -98,7 +98,7 @@ export default function AidePage() {
                 />
               </button>
               {open === i && (
-                <p className="px-4 pb-3 text-sm text-white/60 leading-relaxed">{item.a}</p>
+                <p className="px-4 pb-3 text-sm text-zinc-600 dark:text-white/60 leading-relaxed">{item.a}</p>
               )}
             </div>
           ))}

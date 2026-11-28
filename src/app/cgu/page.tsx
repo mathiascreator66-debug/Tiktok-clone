@@ -14,8 +14,8 @@ export default function CguPage() {
         <h1 className="font-bold text-lg">Conditions générales d&apos;utilisation</h1>
       </header>
 
-      <article className="prose-invert space-y-4 text-sm text-white/75 leading-relaxed">
-        <p className="text-white/40 text-xs">Dernière mise à jour : septembre 2026</p>
+      <article className="space-y-4 text-sm text-zinc-800 dark:text-white/80 leading-relaxed">
+        <p className="text-zinc-500 dark:text-white/40 text-xs">Dernière mise à jour : septembre 2026</p>
 
         <h2 className="text-white font-semibold text-base pt-2">1. Objet</h2>
         <p>

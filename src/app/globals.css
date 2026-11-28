@@ -8,7 +8,7 @@
   --foreground: #0a0a0a;
   --surface: #ffffff;
   --surface-2: #efefef;
-  --muted: rgba(0, 0, 0, 0.55);
+  --muted: #333333;
   --border: rgba(0, 0, 0, 0.1);
   --nav: rgba(255, 255, 255, 0.92);
   --chip: rgba(0, 0, 0, 0.06);
@@ -95,6 +95,15 @@ html:not(.dark) .text-white:not(.force-dark):not(.force-dark *) {
   color: var(--foreground) !important;
 }
 
+/* Body / near-opaque whites were NOT remapped before → ghost text on light bg */
+html:not(.dark) .text-white\/95:not(.force-dark *),
+html:not(.dark) .text-white\/90:not(.force-dark *),
+html:not(.dark) .text-white\/85:not(.force-dark *),
+html:not(.dark) .text-white\/80:not(.force-dark *),
+html:not(.dark) .text-white\/75:not(.force-dark *) {
+  color: #1a1a1a !important;
+}
+
 html:not(.dark) .text-white\/70:not(.force-dark *),
 html:not(.dark) .text-white\/60:not(.force-dark *),
 html:not(.dark) .text-white\/50:not(.force-dark *),
@@ -128,4 +137,62 @@ html:not(.dark) .bg-\[\#1a1a1a\]:not(.force-dark *) {
 .force-dark,
 .force-dark * {
   color-scheme: dark;
+}
+
+/* Light theme remaps must never paint video chrome black */
+html:not(.dark) .force-dark .text-white {
+  color: #ffffff !important;
+}
+html:not(.dark) .force-dark .text-white\/95 {
+  color: rgba(255, 255, 255, 0.95) !important;
+}
+html:not(.dark) .force-dark .text-white\/90 {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+html:not(.dark) .force-dark .text-white\/85 {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+html:not(.dark) .force-dark .text-white\/80 {
+  color: rgba(255, 255, 255, 0.8) !important;
+}
+html:not(.dark) .force-dark .text-white\/75 {
+  color: rgba(255, 255, 255, 0.75) !important;
+}
+html:not(.dark) .force-dark .text-white\/70 {
+  color: rgba(255, 255, 255, 0.7) !important;
+}
+html:not(.dark) .force-dark .text-white\/60 {
+  color: rgba(255, 255, 255, 0.6) !important;
+}
+html:not(.dark) .force-dark .text-white\/50 {
+  color: rgba(255, 255, 255, 0.5) !important;
+}
+html:not(.dark) .force-dark .text-white\/45 {
+  color: rgba(255, 255, 255, 0.45) !important;
+}
+html:not(.dark) .force-dark .text-white\/40 {
+  color: rgba(255, 255, 255, 0.4) !important;
+}
+html:not(.dark) .force-dark .text-white\/35 {
+  color: rgba(255, 255, 255, 0.35) !important;
+}
+html:not(.dark) .force-dark .text-white\/30 {
+  color: rgba(255, 255, 255, 0.3) !important;
+}
+html:not(.dark) .force-dark .bg-black {
+  background-color: #000000 !important;
+}
+html:not(.dark) .force-dark .bg-white\/10 {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+html:not(.dark) .force-dark .bg-white\/15 {
+  background-color: rgba(255, 255, 255, 0.15) !important;
+}
+html:not(.dark) .force-dark .bg-white\/5 {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+}
+html:not(.dark) .force-dark .border-white\/10,
+html:not(.dark) .force-dark .border-white\/15,
+html:not(.dark) .force-dark .border-white\/20 {
+  border-color: rgba(255, 255, 255, 0.15) !important;
 }

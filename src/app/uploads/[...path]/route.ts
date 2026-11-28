@@ -5,10 +5,10 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: { path: string[] } }
 ) {
-  return serveUpload(params.path);
+  return serveUpload(params.path, req);
 }
 
 export async function HEAD(

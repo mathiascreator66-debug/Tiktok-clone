@@ -48,17 +48,17 @@ export default function SettingsDrawer({ open, onClose }: Props) {
     <div className="fixed inset-0 z-[80]">
       <button
         type="button"
-        className="absolute inset-0 bg-black/60"
+        className="absolute inset-0 bg-black/50 dark:bg-black/60"
         aria-label="Fermer"
         onClick={onClose}
       />
-      <aside className="absolute top-0 right-0 h-full w-[85%] max-w-sm bg-[#121212] border-l border-white/10 shadow-2xl flex flex-col animate-in slide-in-from-right">
-        <div className="flex items-center justify-between px-4 h-14 border-b border-white/10">
-          <h2 className="font-bold text-base">Menu</h2>
+      <aside className="absolute top-0 right-0 h-full w-[85%] max-w-sm bg-white text-zinc-900 border-l border-zinc-200 shadow-2xl flex flex-col animate-in slide-in-from-right dark:bg-[#121212] dark:text-white dark:border-white/10">
+        <div className="flex items-center justify-between px-4 h-14 border-b border-zinc-200 dark:border-white/10">
+          <h2 className="font-bold text-base text-zinc-900 dark:text-white">Menu</h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full hover:bg-white/10"
+            className="p-2 rounded-full hover:bg-zinc-100 dark:hover:bg-white/10 text-zinc-700 dark:text-white"
             aria-label="Fermer"
           >
             <X size={20} />
@@ -145,17 +145,17 @@ export default function SettingsDrawer({ open, onClose }: Props) {
             <LinkItem href="/cgu" onClick={onClose} icon={<Info size={20} />} label="CGU" />
           </Section>
 
-          <div className="mt-2 border-t border-white/10 pt-2">
+          <div className="mt-2 border-t border-zinc-200 dark:border-white/10 pt-2">
             <Link
               href="/parametres"
               onClick={onClose}
-              className="flex items-center gap-3 px-3 py-3.5 rounded-lg hover:bg-white/5"
+              className="flex items-center gap-3 px-3 py-3.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5"
             >
-              <Settings size={20} className="text-white/80" />
-              <span className="flex-1 font-semibold text-[15px]">
+              <Settings size={20} className="text-zinc-600 dark:text-white/80" />
+              <span className="flex-1 font-semibold text-[15px] text-zinc-900 dark:text-white">
                 Paramètres et confidentialité
               </span>
-              <ChevronRight size={18} className="text-white/30" />
+              <ChevronRight size={18} className="text-zinc-400 dark:text-white/30" />
             </Link>
           </div>
         </div>
@@ -173,7 +173,7 @@ function Section({
 }) {
   return (
     <div className="mb-3">
-      <p className="px-3 py-1.5 text-[11px] uppercase tracking-wide text-white/40 font-medium">
+      <p className="px-3 py-1.5 text-[11px] uppercase tracking-wide text-zinc-500 dark:text-white/40 font-medium">
         {title}
       </p>
       <div>{children}</div>
@@ -196,11 +196,11 @@ function LinkItem({
     <Link
       href={href}
       onClick={onClick}
-      className="flex items-center gap-3 px-3 py-3.5 rounded-lg hover:bg-white/5"
+      className="flex items-center gap-3 px-3 py-3.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/5"
     >
-      <span className="text-white/80">{icon}</span>
-      <span className="flex-1 font-medium text-[15px]">{label}</span>
-      <ChevronRight size={18} className="text-white/30" />
+      <span className="text-zinc-700 dark:text-white/80">{icon}</span>
+      <span className="flex-1 font-medium text-[15px] text-zinc-900 dark:text-white">{label}</span>
+      <ChevronRight size={18} className="text-zinc-400 dark:text-white/30" />
     </Link>
   );
 }

@@ -4,7 +4,7 @@ import path from "path";
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { getFollowingFeed, getMixedFeed } from "@/lib/feed";
+import { FEED_PAGE_SIZE, getFollowingFeed, getMixedFeed } from "@/lib/feed";
 import {
   ensureUploadDir,
   saveUploadFile,
@@ -36,6 +36,11 @@ export async function GET(req: NextRequest) {
   try {
     const session = await getSession();
     const feed = req.nextUrl.searchParams.get("feed");
+    const limitRaw = Number(req.nextUrl.searchParams.get("limit") || FEED_PAGE_SIZE);
+    const offsetRaw = Number(req.nextUrl.searchParams.get("offset") || 0);
+    const limit = Number.isFinite(limitRaw) ? limitRaw : FEED_PAGE_SIZE;
+    const offset = Number.isFinite(offsetRaw) ? Math.max(0, offsetRaw) : 0;
+    const opts = { limit, offset };
 
     if (feed === "following") {
       if (!session) {
@@ -44,12 +49,12 @@ export async function GET(req: NextRequest) {
           { status: 401 }
         );
       }
-      const videos = await getFollowingFeed(session);
-      return NextResponse.json({ videos });
+      const { videos, hasMore } = await getFollowingFeed(session, opts);
+      return NextResponse.json({ videos, hasMore, limit, offset });
     }
 
-    const videos = await getMixedFeed(session);
-    return NextResponse.json({ videos });
+    const { videos, hasMore } = await getMixedFeed(session, opts);
+    return NextResponse.json({ videos, hasMore, limit, offset });
   } catch (e) {
     safeError(e);
     return NextResponse.json({ error: "Erreur serveur." }, { status: 500 });

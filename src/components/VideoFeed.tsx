@@ -6,47 +6,117 @@ import { Search } from "lucide-react";
 import VideoCard from "./VideoCard";
 import StoryRail from "./StoryRail";
 import type { FeedVideo } from "@/lib/types";
+import { FEED_PAGE_SIZE } from "@/lib/limits";
+import { isAudioUnlocked, unlockAudio, unlockAudioWithSound, subscribeAudioUnlock } from "@/lib/audio-unlock";
 
 type Tab = "foryou" | "following";
 
 type Props = {
   initialVideos: FeedVideo[];
+  initialHasMore?: boolean;
   isLoggedIn: boolean;
   currentUsername?: string | null;
 };
 
+/** How many neighbors around the active slide get a full VideoCard + media. */
+const RENDER_RADIUS = 1;
+
+function FeedPlaceholder({ video }: { video: FeedVideo }) {
+  return (
+    <div className="relative h-[100dvh] w-full bg-black">
+      {video.coverUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={video.coverUrl}
+          alt=""
+          className="absolute inset-0 w-full h-full object-cover opacity-80"
+          loading="lazy"
+          decoding="async"
+        />
+      ) : (
+        <div className="absolute inset-0 bg-neutral-900" />
+      )}
+    </div>
+  );
+}
+
 export default function VideoFeed({
   initialVideos,
+  initialHasMore = false,
   isLoggedIn,
   currentUsername = null,
 }: Props) {
   const [tab, setTab] = useState<Tab>("foryou");
   const [forYouVideos, setForYouVideos] = useState(initialVideos);
+  const [forYouHasMore, setForYouHasMore] = useState(initialHasMore);
   const [followingVideos, setFollowingVideos] = useState<FeedVideo[] | null>(
     null
   );
+  const [followingHasMore, setFollowingHasMore] = useState(false);
   const [followingLoading, setFollowingLoading] = useState(false);
   const [followingError, setFollowingError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [hasInteracted, setHasInteracted] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const followingFetched = useRef(false);
+  const loadMoreLock = useRef(false);
 
   useEffect(() => {
     setForYouVideos(initialVideos);
-  }, [initialVideos]);
+    setForYouHasMore(initialHasMore);
+  }, [initialVideos, initialHasMore]);
+
+  // Restore unlock across remounts + TikTok-like: first touch/scroll gesture unlocks sound
+  useEffect(() => {
+    if (isAudioUnlocked()) setHasInteracted(true);
+    return subscribeAudioUnlock(() => setHasInteracted(true));
+  }, []);
+
+  // Unlock sound only from the video scroller — NEVER document-capture
+  // (that was stealing clicks on Settings / Menu links via pointerdown→re-render).
+  // pointerdown/touchstart carry transient user activation → unmute in-stack.
+  // wheel/touchmove only set the session flag (no FORCE_SOUND — browsers block unmute).
+  useEffect(() => {
+    if (hasInteracted) return;
+    const root = containerRef.current;
+    if (!root) return;
+    const mark = () => setTimeout(() => setHasInteracted(true), 0);
+    const unlockWithActivation = () => {
+      unlockAudioWithSound();
+      mark();
+    };
+    const unlockSessionOnly = () => {
+      unlockAudio();
+      mark();
+    };
+    root.addEventListener("pointerdown", unlockWithActivation, { passive: true });
+    root.addEventListener("touchstart", unlockWithActivation, { passive: true });
+    root.addEventListener("touchmove", unlockSessionOnly, { passive: true });
+    root.addEventListener("wheel", unlockSessionOnly, { passive: true });
+    return () => {
+      root.removeEventListener("pointerdown", unlockWithActivation);
+      root.removeEventListener("touchstart", unlockWithActivation);
+      root.removeEventListener("touchmove", unlockSessionOnly);
+      root.removeEventListener("wheel", unlockSessionOnly);
+    };
+  }, [hasInteracted]);
 
   const videos = useMemo(
     () => (tab === "foryou" ? forYouVideos : followingVideos ?? []),
     [tab, forYouVideos, followingVideos]
   );
+  const hasMore = tab === "foryou" ? forYouHasMore : followingHasMore;
 
   const loadFollowing = useCallback(async () => {
     if (!isLoggedIn) return;
     setFollowingLoading(true);
     setFollowingError(null);
     try {
-      const res = await fetch("/api/videos?feed=following", { credentials: "include" });
+      const res = await fetch(
+        `/api/videos?feed=following&limit=${FEED_PAGE_SIZE}&offset=0`,
+        { credentials: "include" }
+      );
       if (res.status === 401) {
         setFollowingError("login");
         setFollowingVideos([]);
@@ -55,6 +125,7 @@ export default function VideoFeed({
       if (!res.ok) throw new Error("fail");
       const data = await res.json();
       setFollowingVideos(data.videos ?? []);
+      setFollowingHasMore(Boolean(data.hasMore));
       followingFetched.current = true;
     } catch {
       setFollowingError("error");
@@ -81,7 +152,68 @@ export default function VideoFeed({
     containerRef.current?.scrollTo({ top: 0 });
   }, [tab]);
 
-  const onInteract = useCallback(() => setHasInteracted(true), []);
+  const onInteract = useCallback(() => {
+    unlockAudioWithSound();
+    setTimeout(() => setHasInteracted(true), 0);
+  }, []);
+
+  const loadMore = useCallback(async () => {
+    if (loadMoreLock.current || loadingMore || !hasMore) return;
+    loadMoreLock.current = true;
+    setLoadingMore(true);
+    try {
+      const offset = videos.length;
+      const feedParam = tab === "following" ? "&feed=following" : "";
+      const res = await fetch(
+        `/api/videos?limit=${FEED_PAGE_SIZE}&offset=${offset}${feedParam}`,
+        { credentials: "include" }
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      const next: FeedVideo[] = data.videos ?? [];
+      const more = Boolean(data.hasMore);
+      if (tab === "foryou") {
+        setForYouVideos((prev) => {
+          const seen = new Set(prev.map((v) => `${v.repost?.id ?? ""}:${v.id}`));
+          const merged = [...prev];
+          for (const v of next) {
+            const key = `${v.repost?.id ?? ""}:${v.id}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              merged.push(v);
+            }
+          }
+          return merged;
+        });
+        setForYouHasMore(more);
+      } else {
+        setFollowingVideos((prev) => {
+          const base = prev ?? [];
+          const seen = new Set(base.map((v) => `${v.repost?.id ?? ""}:${v.id}`));
+          const merged = [...base];
+          for (const v of next) {
+            const key = `${v.repost?.id ?? ""}:${v.id}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              merged.push(v);
+            }
+          }
+          return merged;
+        });
+        setFollowingHasMore(more);
+      }
+    } finally {
+      setLoadingMore(false);
+      loadMoreLock.current = false;
+    }
+  }, [hasMore, loadingMore, tab, videos.length]);
+
+  useEffect(() => {
+    if (videos.length === 0) return;
+    if (activeIndex >= videos.length - 3 && hasMore) {
+      void loadMore();
+    }
+  }, [activeIndex, videos.length, hasMore, loadMore]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -208,7 +340,7 @@ export default function VideoFeed({
 
   if (tab === "following" && videos.length === 0) {
     return (
-      <div className="relative h-[100dvh] w-full">
+      <div className="force-dark relative h-[100dvh] w-full bg-black text-white">
         {tabs}
         <StoryRail isLoggedIn={isLoggedIn} currentUsername={currentUsername} />
         {renderFollowingEmpty()}
@@ -218,7 +350,7 @@ export default function VideoFeed({
 
   if (tab === "foryou" && videos.length === 0) {
     return (
-      <div className="relative h-[100dvh] w-full">
+      <div className="force-dark relative h-[100dvh] w-full bg-black text-white">
         {tabs}
         <StoryRail isLoggedIn={isLoggedIn} currentUsername={currentUsername} />
         <div className="h-[100dvh] flex flex-col items-center justify-center text-center px-6">
@@ -232,39 +364,57 @@ export default function VideoFeed({
   }
 
   return (
-    <div className="relative h-[100dvh] w-full">
+    <div className="force-dark relative h-[100dvh] w-full bg-black text-white">
       {tabs}
-        <StoryRail isLoggedIn={isLoggedIn} currentUsername={currentUsername} />
+      <StoryRail isLoggedIn={isLoggedIn} currentUsername={currentUsername} />
       <div
         ref={containerRef}
         className="h-[100dvh] w-full overflow-y-scroll snap-y snap-mandatory scrollbar-hide"
         style={{ scrollSnapType: "y mandatory" }}
       >
         {videos.map((video, i) => {
+          // Stable keys (no index) so loadMore / reorders don't remount active cards.
           const key = video.repost
             ? `r-${video.repost.id}`
-            : `v-${video.id}-${i}`;
+            : `v-${video.id}`;
+          const near = Math.abs(i - activeIndex) <= RENDER_RADIUS;
+          // Keep first two mounted on SSR (activeIndex=0) for first paint.
+          const shouldMount = near;
           return (
             <div key={key} data-index={i} className="h-[100dvh] snap-start">
-              <VideoCard
-                video={video}
-                isActive={i === activeIndex}
-                isLoggedIn={isLoggedIn}
-                hasInteracted={hasInteracted}
-                watchSource={tab === "following" ? "abonnements" : "pour_toi"}
-                onInteract={onInteract}
-                onDeleted={() => {
-                  const removeId = (prev: FeedVideo[]) =>
-                    prev.filter((x) => x.id !== video.id);
-                  if (tab === "foryou") setForYouVideos(removeId);
-                  else setFollowingVideos((prev) => removeId(prev ?? []));
-                }}
-                onHide={(id) => {
-                  const remove = (prev: FeedVideo[]) => prev.filter((x) => x.id !== id);
-                  setForYouVideos(remove);
-                  setFollowingVideos((prev) => (prev ? remove(prev) : prev));
-                }}
-              />
+              {shouldMount ? (
+                <VideoCard
+                  video={video}
+                  isActive={i === activeIndex}
+                  preloadMedia={
+                    i === activeIndex
+                      ? "auto"
+                      : i === activeIndex + 1
+                        ? "auto"
+                        : Math.abs(i - activeIndex) === 1
+                          ? "metadata"
+                          : "none"
+                  }
+                  isLoggedIn={isLoggedIn}
+                  hasInteracted={hasInteracted}
+                  watchSource={tab === "following" ? "abonnements" : "pour_toi"}
+                  onInteract={onInteract}
+                  onDeleted={() => {
+                    const removeId = (prev: FeedVideo[]) =>
+                      prev.filter((x) => x.id !== video.id);
+                    if (tab === "foryou") setForYouVideos(removeId);
+                    else setFollowingVideos((prev) => removeId(prev ?? []));
+                  }}
+                  onHide={(id) => {
+                    const remove = (prev: FeedVideo[]) =>
+                      prev.filter((x) => x.id !== id);
+                    setForYouVideos(remove);
+                    setFollowingVideos((prev) => (prev ? remove(prev) : prev));
+                  }}
+                />
+              ) : (
+                <FeedPlaceholder video={video} />
+              )}
             </div>
           );
         })}

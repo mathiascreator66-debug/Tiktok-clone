@@ -1,13 +1,13 @@
 export const dynamic = "force-dynamic";
 
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import {
   getGoogleRedirectUri,
   googleAuthMissingReason,
   isGoogleAuthConfigured,
 } from "@/lib/auth";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const missing = googleAuthMissingReason();
   if (missing || !isGoogleAuthConfigured()) {
     return NextResponse.json(
@@ -15,7 +15,7 @@ export async function GET() {
         error:
           missing ||
           "Connexion Google non configurée. Ajoutez GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET et APP_URL.",
-        redirectUri: getGoogleRedirectUri(),
+        redirectUri: getGoogleRedirectUri(req),
         hint:
           "Dans Google Cloud Console > APIs & Services > Identifiants > Client OAuth 2.0, ajoutez exactement cette URI de redirection autorisée.",
       },
@@ -23,8 +23,8 @@ export async function GET() {
     );
   }
 
-  const clientId = process.env.GOOGLE_CLIENT_ID!;
-  const redirectUri = getGoogleRedirectUri();
+  const clientId = process.env.GOOGLE_CLIENT_ID!.trim().replace(/^["']+|["']+$/g, "");
+  const redirectUri = getGoogleRedirectUri(req);
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,

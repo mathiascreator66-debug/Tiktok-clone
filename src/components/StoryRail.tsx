@@ -31,7 +31,11 @@ export default function StoryRail({ isLoggedIn, currentUsername }: Props) {
   }, []);
 
   useEffect(() => {
-    load();
+    // Defer stories so first video can claim bandwidth on mobile.
+    const t = window.setTimeout(() => {
+      void load();
+    }, 600);
+    return () => window.clearTimeout(t);
   }, [load]);
 
   function onViewed(storyId: string, userId: string) {

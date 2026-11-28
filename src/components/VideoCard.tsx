@@ -12,6 +12,7 @@ import {
   Music2,
   Bookmark,
   Gift,
+  Play,
 } from "lucide-react";
 import Avatar from "./Avatar";
 import VerifiedBadge from "./VerifiedBadge";
@@ -26,10 +27,26 @@ import { formatCount } from "@/lib/format";
 import type { PlaybackRate } from "@/lib/limits";
 import { LinkifiedText } from "@/lib/linkify";
 import { applyMediaGain } from "@/lib/media-edit";
+import { isAudioUnlocked, unlockAudioWithSound, subscribeAudioUnlock, FORCE_SOUND_EVENT } from "@/lib/audio-unlock";
 import VideoMediaOverlays from "./VideoMediaOverlays";
 import PlaylistPicker from "./PlaylistPicker";
 import { reuseSoundNavigate } from "@/lib/download-video";
 import { getDataSaver, translateBestEffort } from "@/lib/preferences";
+
+
+/** True when gallery sound is the same asset as the video (would duplicate the track). */
+function isSameMediaUrl(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  const norm = (u: string) => {
+    try {
+      const url = u.startsWith("http") ? new URL(u) : new URL(u, "http://local");
+      return decodeURIComponent(url.pathname).replace(/\/+$/, "");
+    } catch {
+      return u.split("?")[0].replace(/\/+$/, "");
+    }
+  };
+  return norm(a) === norm(b);
+}
 
 type WatchSource = "pour_toi" | "profil" | "recherche" | "abonnements" | "autre";
 
@@ -43,16 +60,25 @@ type Props = {
   onHide?: (videoId: string) => void;
   /** Trafic analytics : pour_toi | profil | recherche | abonnements | autre */
   watchSource?: WatchSource;
+  /**
+   * Media loading policy from the feed window:
+   * - auto: current slide (preload + src attached)
+   * - metadata: next/prev neighbor
+   * - none: attached but browser should not fetch (or we omit src entirely)
+   */
+  preloadMedia?: "auto" | "metadata" | "none";
 };
 
 export default function VideoCard({
   video,
   isActive,
   isLoggedIn,
+  hasInteracted,
   onInteract,
   onDeleted,
   onHide,
   watchSource = "pour_toi",
+  preloadMedia = "metadata",
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -73,7 +99,7 @@ export default function VideoCard({
   const [premiumOnly, setPremiumOnly] = useState(Boolean(video.isPremiumSubscribersOnly));
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
-  /** Browser blocked unmuted autoplay — show « Activer le son » until gesture. */
+  /** Browser blocked unmuted autoplay until a feed gesture (scroll/tap) unlocks audio. */
   const [needsSoundGesture, setNeedsSoundGesture] = useState(false);
   const [liking, setLiking] = useState(false);
   const [reposting, setReposting] = useState(false);
@@ -93,14 +119,108 @@ export default function VideoCard({
   const maxWatchMsRef = useRef(0);
   const watchSourceRef = useRef(watchSource);
   watchSourceRef.current = watchSource;
+  const currentMsRef = useRef(0);
+
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
+  /** Gallery sound only when it is a distinct asset (avoid double track). */
+  const useGallerySound =
+    Boolean(video.soundUrl) && !isSameMediaUrl(video.soundUrl, video.videoUrl);
+
+  /** Start/unmute video + gallery audio in the SAME call (no late sound attach). */
+  const playPairRef = useRef<(unmuted: boolean) => Promise<void>>(async () => {});
+  playPairRef.current = async (unmuted: boolean) => {
+    const el = videoRef.current;
+    if (!el) return;
+    // Never start audio on an inactive (neighbor) card — prevents double feed audio.
+    if (!isActiveRef.current) {
+      el.pause();
+      el.muted = true;
+      audioRef.current?.pause();
+      return;
+    }
+    applyMediaGain(el, video.originalVolume ?? 1);
+    el.muted = !unmuted;
+    const audio = audioRef.current;
+    const playVid = el.play();
+    if (audio && useGallerySound) {
+      if (unmuted) {
+        const trimStart = (video.soundTrimStartMs || 0) / 1000;
+        const trimEnd =
+          video.soundTrimEndMs != null ? video.soundTrimEndMs / 1000 : null;
+        const offset = Math.max(0, el.currentTime - (video.videoTrimStartMs || 0) / 1000);
+        const target = trimStart + offset;
+        if (trimEnd != null && target >= trimEnd) {
+          audio.pause();
+        } else {
+          if (Math.abs(audio.currentTime - target) > 0.25) {
+            try {
+              audio.currentTime = target;
+            } catch {
+              /* ignore */
+            }
+          }
+          applyMediaGain(audio, video.soundVolume ?? 1);
+          void audio.play().catch(() => {});
+        }
+      } else {
+        audio.pause();
+      }
+    } else {
+      audio?.pause();
+    }
+    if (playVid) {
+      await playVid;
+    }
+  };
+
+  // Unmute + play WITH sound inside the user-gesture stack (TikTok-like)
+  useEffect(() => {
+    const forceSound = () => {
+      if (!isActive) {
+        // Neighbors must stay silent: pause + mute, never flip muted→play.
+        setNeedsSoundGesture(false);
+        const el = videoRef.current;
+        if (el) {
+          el.pause();
+          el.muted = true;
+        }
+        audioRef.current?.pause();
+        return;
+      }
+      void playPairRef.current(true)
+        .then(() => {
+          setNeedsSoundGesture(false);
+          setMuted(false);
+        })
+        .catch(() => {
+          /* NotAllowed / Abort — keep current picture; next activation retries */
+        });
+    };
+    const sync = () => {
+      if (!isAudioUnlocked() && !hasInteracted) return;
+      forceSound();
+    };
+    sync();
+    window.addEventListener(FORCE_SOUND_EVENT, forceSound);
+    const unsub = subscribeAudioUnlock(sync);
+    return () => {
+      window.removeEventListener(FORCE_SOUND_EVENT, forceSound);
+      unsub();
+    };
+  }, [hasInteracted, isActive]);
 
   const videoTrimStartSec = (video.videoTrimStartMs || 0) / 1000;
   const videoTrimEndSec =
     video.videoTrimEndMs != null ? video.videoTrimEndMs / 1000 : null;
 
-  // Prefer unmuted autoplay. Browsers often block unmuted autoplay without a
-  // prior user gesture (Chrome/Safari autoplay policy) — on NotAllowedError we
-  // fall back to muted playback and show « Activer le son » until the user taps.
+  // Prefer unmuted autoplay. Browsers block unmuted autoplay without a prior
+  // user gesture — on NotAllowedError fall back to muted play IMMEDIATELY so
+  // the video never sits frozen. Do NOT depend on needsSoundGesture here: that
+  // state flip used to re-enter this effect and AbortError-loop with muted play.
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
@@ -112,31 +232,53 @@ export default function VideoCard({
       if (el.currentTime < start || (videoTrimEndSec != null && el.currentTime >= videoTrimEndSec)) {
         el.currentTime = start;
       }
-      const tryUnmuted = !muted;
-      el.muted = !tryUnmuted;
-      const play = el.play();
-      if (play) {
-        play
-          .then(() => {
-            if (tryUnmuted) setNeedsSoundGesture(false);
-          })
+
+      const audioReady = hasInteracted || isAudioUnlocked();
+      const userMuted = mutedRef.current;
+
+      if (userMuted) {
+        void playPairRef.current(false).catch(() => {});
+        return;
+      }
+
+      if (audioReady) {
+        // Same path as FORCE_SOUND: unmute video + gallery audio together.
+        void playPairRef.current(true)
+          .then(() => setNeedsSoundGesture(false))
           .catch((err: unknown) => {
             const name =
               err && typeof err === "object" && "name" in err
                 ? String((err as { name: string }).name)
                 : "";
-            if (tryUnmuted && (name === "NotAllowedError" || name === "AbortError")) {
-              el.muted = true;
-              setNeedsSoundGesture(true);
-              el.play().catch(() => {});
-            }
+            // AbortError = a newer play() won (e.g. FORCE_SOUND) — do not mute-fallback.
+            if (name === "AbortError") return;
+            // Autoplay policy / NotAllowedError: one retry then muted picture.
+            void playPairRef.current(true)
+              .then(() => setNeedsSoundGesture(false))
+              .catch((err2: unknown) => {
+                const n2 =
+                  err2 && typeof err2 === "object" && "name" in err2
+                    ? String((err2 as { name: string }).name)
+                    : "";
+                if (n2 === "AbortError") return;
+                setNeedsSoundGesture(true);
+                void playPairRef.current(false).catch(() => {});
+              });
           });
+        return;
       }
+
+      // Cold start: muted picture now; first gesture unmutes both with zero delay.
+      setNeedsSoundGesture(true);
+      void playPairRef.current(false).catch(() => {});
     } else if (!isActive) {
       el.pause();
+      el.muted = true;
+      audioRef.current?.pause();
       setPaused(false);
     } else {
       el.pause();
+      audioRef.current?.pause();
     }
   }, [
     isActive,
@@ -145,30 +287,53 @@ export default function VideoCard({
     giftOpen,
     playbackRate,
     paused,
-    muted,
+    hasInteracted,
+    // intentionally NOT needsSoundGesture / muted — those must not re-trigger play()
     video.originalVolume,
     videoTrimStartSec,
     videoTrimEndSec,
+    video.soundUrl,
   ]);
 
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
-    // Mix: never force-mute original just because gallery music is attached.
-    el.muted = muted || needsSoundGesture;
+    // Explicit user mute vs unlocked sound. Inactive cards must never play.
+    if (!isActive || muted) {
+      if (!isActive) {
+        el.pause();
+      }
+      el.muted = true;
+      audioRef.current?.pause();
+      applyMediaGain(el, video.originalVolume ?? 1);
+      return;
+    }
+    // Active + unmuted after gesture: sync mute flag only when already playing
+    // to avoid a second play() racing FORCE_SOUND / isActive effect.
+    if (hasInteracted || isAudioUnlocked()) {
+      if (el.paused || el.muted) {
+        void playPairRef.current(true).catch(() => {});
+      } else {
+        el.muted = false;
+      }
+    }
     applyMediaGain(el, video.originalVolume ?? 1);
-  }, [muted, needsSoundGesture, video.originalVolume]);
+  }, [muted, hasInteracted, isActive, video.originalVolume]);
 
   // Play attached gallery audio mixed with original; pause when inactive / muted
   useEffect(() => {
     const audio = audioRef.current;
     const vid = videoRef.current;
-    if (!audio || !video.soundUrl) return;
+    if (!audio || !useGallerySound) {
+      audio?.pause();
+      return;
+    }
     const trimStart = (video.soundTrimStartMs || 0) / 1000;
     const trimEnd =
       video.soundTrimEndMs != null ? video.soundTrimEndMs / 1000 : null;
     applyMediaGain(audio, video.soundVolume ?? 1);
-    const canHear = !muted && !needsSoundGesture;
+    const canHear =
+      !muted && (hasInteracted || isAudioUnlocked()) && isActive && !paused;
     if (
       isActive &&
       !commentsOpen &&
@@ -188,7 +353,10 @@ export default function VideoCard({
       if (Math.abs(audio.currentTime - target) > 0.35) {
         audio.currentTime = target;
       }
-      audio.play().catch(() => {});
+      // Keep in lockstep with video; primary start is playPair (same play() path).
+      if (vid && !vid.paused && !vid.muted) {
+        void audio.play().catch(() => {});
+      }
     } else {
       audio.pause();
     }
@@ -200,6 +368,8 @@ export default function VideoCard({
     paused,
     muted,
     needsSoundGesture,
+    hasInteracted,
+    useGallerySound,
     video.soundUrl,
     video.soundVolume,
     video.soundTrimStartMs,
@@ -475,20 +645,11 @@ export default function VideoCard({
   }
 
   function unlockSound() {
+    // unlockAudioWithSound → FORCE_SOUND plays the active card only (one path).
+    unlockAudioWithSound();
     onInteract();
     setNeedsSoundGesture(false);
     setMuted(false);
-    const el = videoRef.current;
-    if (el) {
-      el.muted = false;
-      applyMediaGain(el, video.originalVolume ?? 1);
-      el.play().catch(() => {});
-    }
-    const audio = audioRef.current;
-    if (audio && video.soundUrl) {
-      applyMediaGain(audio, video.soundVolume ?? 1);
-      audio.play().catch(() => {});
-    }
   }
 
   function toggleMute(e?: React.MouseEvent) {
@@ -521,11 +682,21 @@ export default function VideoCard({
     if (muteTimerRef.current) clearTimeout(muteTimerRef.current);
     muteTimerRef.current = setTimeout(() => {
       muteTimerRef.current = null;
+      const needsUnlock =
+        needsSoundGesture || !(hasInteracted || isAudioUnlocked());
+      // Unlock as side-effect of the gesture (same call stack after timeout —
+      // feed scroller also unlocks on pointerdown/scroll).
+      // One play path: FORCE_SOUND (via unlock) unmutes the active card only.
+      unlockAudioWithSound();
       onInteract();
-      if (needsSoundGesture) {
-        unlockSound();
+      setNeedsSoundGesture(false);
+      setMuted(false);
+      if (needsUnlock) {
+        // First sound unlock: keep playing with audio — do NOT pause.
+        setPaused(false);
         return;
       }
+      // Subsequent taps: TikTok-style pause / play only
       setPaused((p) => !p);
     }, 280);
   }
@@ -534,21 +705,26 @@ export default function VideoCard({
 
 
   return (
-    <div className="relative h-[100dvh] w-full snap-start snap-always flex items-center justify-center bg-black overflow-hidden">
+    <div className="force-dark relative h-[100dvh] w-full snap-start snap-always flex items-center justify-center bg-black text-white overflow-hidden">
       <video
         ref={videoRef}
         src={video.videoUrl}
+        poster={video.coverUrl || undefined}
         className="absolute inset-0 w-full h-full object-cover"
         loop={videoTrimEndSec == null && videoTrimStartSec <= 0}
         playsInline
-        muted={muted || needsSoundGesture}
+        muted={muted || !isActive || !(hasInteracted || isAudioUnlocked())}
         onClick={handleTap}
-        preload="metadata"
+        preload={isActive ? "auto" : preloadMedia}
         onTimeUpdate={() => {
           const a = audioRef.current;
           const v = videoRef.current;
           if (!v) return;
-          setCurrentMs(Math.round(v.currentTime * 1000));
+          const ms = Math.round(v.currentTime * 1000);
+          if (Math.abs(ms - currentMsRef.current) >= 80) {
+            currentMsRef.current = ms;
+            setCurrentMs(ms);
+          }
           // Respect video trim window
           if (v.currentTime < videoTrimStartSec) {
             v.currentTime = videoTrimStartSec;
@@ -583,16 +759,32 @@ export default function VideoCard({
         }}
         onPlay={() => {
           const a = audioRef.current;
-          if (!a || !video.soundUrl || muted || needsSoundGesture) return;
+          if (!a || !useGallerySound) return;
+          if (!isActiveRef.current) {
+            a.pause();
+            return;
+          }
+          if (mutedRef.current) return;
+          if (!(hasInteracted || isAudioUnlocked())) return;
           applyMediaGain(a, video.soundVolume ?? 1);
-          a.play().catch(() => {});
+          void a.play().catch(() => {});
         }}
         onPause={() => {
           audioRef.current?.pause();
         }}
       />
-      {video.soundUrl ? (
-        <audio ref={audioRef} src={video.soundUrl} preload={typeof window !== "undefined" && getDataSaver() ? "metadata" : "auto"} />
+      {useGallerySound ? (
+        <audio
+          ref={audioRef}
+          src={video.soundUrl!}
+          preload={
+            typeof window !== "undefined" && getDataSaver()
+              ? "metadata"
+              : isActive || preloadMedia === "auto"
+                ? "auto"
+                : "metadata"
+          }
+        />
       ) : null}
 
       <VideoMediaOverlays
@@ -621,7 +813,7 @@ export default function VideoCard({
         </div>
       )}
 
-      <div className="absolute right-3 bottom-28 md:bottom-24 flex flex-col items-center gap-3.5 z-20">
+      <div className="absolute right-3 bottom-28 md:bottom-24 flex flex-col items-center gap-3.5 z-20 text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.85)]">
         <Link href={`/profil/${video.user.username}`} className="mb-1">
           <Avatar
             username={video.user.username}
@@ -641,7 +833,7 @@ export default function VideoCard({
           <div className="w-12 h-12 rounded-full bg-white/10 backdrop-blur flex items-center justify-center group-active:scale-90 transition">
             <Heart
               size={28}
-              className={liked ? "fill-[#fe2c55] text-[#fe2c55]" : "text-white"}
+              className={liked ? "fill-[#fe2c55] text-[#fe2c55] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" : "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]"}
             />
           </div>
           <span className="text-xs font-semibold">{formatCount(likeCount)}</span>
@@ -657,7 +849,7 @@ export default function VideoCard({
           aria-label="Commentaires"
         >
           <div className="w-12 h-12 rounded-full bg-white/10 backdrop-blur flex items-center justify-center group-active:scale-90 transition">
-            <MessageCircle size={28} className="text-white" />
+            <MessageCircle size={28} className="text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" />
           </div>
           <span className="text-xs font-semibold">{formatCount(commentCount)}</span>
         </button>
@@ -676,7 +868,9 @@ export default function VideoCard({
             <Bookmark
               size={26}
               className={
-                bookmarked ? "fill-yellow-400 text-yellow-400" : "text-white"
+                bookmarked
+                  ? "fill-yellow-400 text-yellow-400 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]"
+                  : "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]"
               }
             />
           </div>
@@ -694,7 +888,7 @@ export default function VideoCard({
           <div className="w-12 h-12 rounded-full bg-white/10 backdrop-blur flex items-center justify-center group-active:scale-90 transition">
             <Repeat2
               size={26}
-              className={reposted ? "text-[#25f4ee]" : "text-white"}
+              className={reposted ? "text-[#25f4ee] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" : "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]"}
             />
           </div>
           <span className="text-xs font-semibold">
@@ -718,7 +912,7 @@ export default function VideoCard({
             aria-label="Cadeau"
           >
             <div className="w-12 h-12 rounded-full bg-white/10 backdrop-blur flex items-center justify-center group-active:scale-90 transition">
-              <Gift size={26} className="text-[#fe2c55]" />
+              <Gift size={26} className="text-[#d4af37] drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" />
             </div>
             <span className="text-xs font-semibold">Cadeau</span>
           </button>
@@ -734,7 +928,7 @@ export default function VideoCard({
           aria-label="Partager"
         >
           <div className="w-12 h-12 rounded-full bg-white/10 backdrop-blur flex items-center justify-center group-active:scale-90 transition">
-            <Share2 size={26} className="text-white" />
+            <Share2 size={26} className="text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" />
           </div>
           <span className="text-xs font-semibold">Partager</span>
         </button>
@@ -834,23 +1028,14 @@ export default function VideoCard({
         )}
       </div>
 
-      {needsSoundGesture && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            unlockSound();
-          }}
-          className="absolute top-20 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full bg-white text-black text-sm font-semibold shadow-lg"
-        >
-          Activer le son
-        </button>
-      )}
-
       {paused && isActive && (
         <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-          <div className="w-16 h-16 rounded-full bg-black/50 flex items-center justify-center text-white text-2xl">
-            ▶
+          <div className="w-20 h-20 rounded-full bg-black/45 ring-2 ring-white/40 flex items-center justify-center shadow-[0_4px_24px_rgba(0,0,0,0.55)]">
+            <Play
+              size={40}
+              className="text-white fill-white ml-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]"
+              aria-hidden
+            />
           </div>
         </div>
       )}
@@ -858,10 +1043,14 @@ export default function VideoCard({
       <button
         type="button"
         onClick={toggleMute}
-        className="absolute top-4 right-4 md:top-16 z-20 p-2 rounded-full bg-black/40"
-        aria-label={muted || needsSoundGesture ? "Activer le son" : "Couper le son"}
+        className="absolute top-4 right-4 md:top-16 z-20 p-2 rounded-full bg-black/40 text-white"
+        aria-label={muted || (needsSoundGesture && !hasInteracted) ? "Activer le son" : "Couper le son"}
       >
-        {muted || needsSoundGesture ? <VolumeX size={18} /> : <Volume2 size={18} />}
+        {muted || (needsSoundGesture && !hasInteracted && !isAudioUnlocked()) ? (
+          <VolumeX size={18} className="text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" />
+        ) : (
+          <Volume2 size={18} className="text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" />
+        )}
       </button>
       {(video.captions?.length ?? 0) > 0 && (
         <button

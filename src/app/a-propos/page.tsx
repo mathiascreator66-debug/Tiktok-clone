@@ -26,7 +26,7 @@ export default function AProposPage() {
         <BrandLogo variant="full" href={null} />
       </div>
 
-      <article className="space-y-5 text-white/80 text-[15px] leading-relaxed">
+      <article className="space-y-5 text-zinc-800 dark:text-white/80 text-[15px] leading-relaxed">
         <p className="text-white font-semibold text-lg">
           Une plateforme africaine, pour les Africains.
         </p>
